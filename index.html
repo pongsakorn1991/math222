@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Memory Sequence Game</title>
+  <style>
+    :root{
+      --bg:#0b1220;      
+      --panel:#111b33;
+      --muted:#6b7a90;
+      --accent:#22d3ee;
+      --good:#22c55e;
+      --bad:#ef4444;
+      --ring:#1f2a44;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0}
+    body{
+      font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 50% -10%, #13203d 0%, var(--bg) 60%);
+      color:#e5ecff;
+      display:flex;flex-direction:column;
+    }
+
+    header{
+      display:flex;align-items:center;gap:12px;
+      padding:14px 18px;border-bottom:1px solid var(--ring);
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0));
+    }
+    header img{width:34px;height:34px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.3))}
+    header h1{font-size:18px;margin:0;letter-spacing:.3px;font-weight:700}
+
+    main{
+      display:grid;grid-template-columns: 1fr 320px;gap:18px;flex:1;max-width:1200px;margin:0 auto;width:100%;
+      padding:20px;
+    }
+
+    /* Center panel */
+    .stage{
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:18px;position:relative;
+    }
+
+    .hud{display:flex;align-items:center;gap:24px;flex-wrap:wrap;justify-content:center}
+    .hud .stat{background:var(--panel);border:1px solid var(--ring);padding:10px 14px;border-radius:12px;min-width:120px;text-align:center}
+    .stat .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+    .stat .value{font-size:28px;font-weight:800;margin-top:4px}
+
+    .timerRing{position:relative;width:110px;height:110px}
+    .timerRing svg{transform:rotate(-90deg)}
+    .timerRing circle{fill:none;stroke-width:10}
+    .timerRing .bg{stroke:#223053}
+    .timerRing .fg{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .2s ease}
+    .timerRing .center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800}
+
+    .board{
+      display:grid;grid-template-columns:repeat(2, 160px);grid-template-rows:repeat(2, 160px);gap:16px;
+      padding:18px;border-radius:20px;background:rgba(17,27,51,.6);border:1px solid var(--ring);
+      box-shadow: 0 20px 50px rgba(0,0,0,.35), inset 0 0 80px rgba(34,211,238,.06);
+    }
+
+    .pad{
+      width:160px;height:160px;border-radius:18px;display:flex;align-items:center;justify-content:center;
+      border:2px solid rgba(255,255,255,.1);cursor:pointer;position:relative;user-select:none;
+      box-shadow: inset 0 6px 20px rgba(0,0,0,.35), 0 6px 14px rgba(0,0,0,.25);
+      transition: transform .06s ease, filter .06s ease, box-shadow .2s ease;
+    }
+    .pad:active{transform:scale(.98)}
+    .pad .glow{position:absolute;inset:0;border-radius:18px;opacity:0;transition:opacity .12s ease;filter:blur(8px)}
+    .pad .label{font-weight:900;font-size:22px;text-shadow:0 2px 10px rgba(0,0,0,.45)}
+
+    .pad.red{background:#7f1d1d}.pad.red.active{background:#dc2626}.pad.red .glow{background:rgba(239,68,68,.55)}
+    .pad.green{background:#064e3b}.pad.green.active{background:#16a34a}.pad.green .glow{background:rgba(34,197,94,.55)}
+    .pad.blue{background:#0c4a6e}.pad.blue.active{background:#0284c7}.pad.blue .glow{background:rgba(2,132,199,.55)}
+    .pad.yellow{background:#713f12}.pad.yellow.active{background:#f59e0b}.pad.yellow .glow{background:rgba(245,158,11,.55)}
+
+    .controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+    button{background:#1f2a44;color:#e5ecff;border:1px solid var(--ring);padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer}
+    button:hover{background:#243356}
+    button.primary{background:linear-gradient(180deg,#3b82f6,#2563eb);border-color:#1d4ed8}
+    button.danger{background:linear-gradient(180deg,#ef4444,#dc2626);border-color:#b91c1c}
+    button.ghost{background:transparent;border-color:rgba(255,255,255,.18)}
+
+    /* Sidebar */
+    .sidebar{background:rgba(17,27,51,.65);border:1px solid var(--ring);padding:16px;border-radius:16px;height:fit-content;align-self:center;min-width:0}
+    .group{border:1px solid var(--ring);border-radius:12px;padding:12px;margin-bottom:12px}
+    .group h3{margin:0 0 10px 0;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+    .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+    .row input[type="number"], .row input[type="checkbox"]{accent-color:#22d3ee}
+    input[type="number"]{width:110px;background:#0e172a;color:#e5ecff;border:1px solid #243356;border-radius:8px;padding:8px}
+    label{color:#b7c4df;font-size:14px}
+
+    /* Popup */
+    .popup{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:40}
+    .popup.show{display:flex}
+    .popup-card{background:linear-gradient(180deg,#0f172a,#0b1220);border:1px solid var(--ring);border-radius:16px;padding:22px;min-width:320px;text-align:center;box-shadow:0 40px 80px rgba(0,0,0,.45)}
+    .popup-card h2{margin:0 0 6px 0}
+    .popup-card p{margin:6px 0 14px 0;color:#b7c4df}
+  </style>
+</head>
+<body>
+  <header>
+    <img src="https://cdn-icons-png.flaticon.com/512/1903/1903162.png" alt="logo"/>
+    <h1>Memory Sequence (เกมจำลำดับ)</h1>
+  </header>
+
+  <main>
+    <section class="stage" aria-live="polite">
+      <div class="hud">
+        <div class="stat">
+          <div class="label">รอบ</div>
+          <div class="value" id="round">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">คะแนน</div>
+          <div class="value" id="score">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">สถิติสูงสุด</div>
+          <div class="value" id="best">0</div>
+        </div>
+        <div class="timerRing" title="เวลาที่เหลือ">
+          <svg viewBox="0 0 120 120" width="110" height="110">
+            <circle class="bg" cx="60" cy="60" r="52"/>
+            <circle class="fg" id="timerArc" cx="60" cy="60" r="52" stroke-dasharray="326" stroke-dashoffset="326" />
+          </svg>
+          <div class="center" id="timerText">—</div>
+        </div>
+      </div>
+
+      <div class="board" role="group" aria-label="ปุ่มสีทั้งสี่">
+        <button class="pad red" id="pad0" aria-label="สีแดง"><span class="glow"></span><span class="label">แดง</span></button>
+        <button class="pad green" id="pad1" aria-label="สีเขียว"><span class="glow"></span><span class="label">เขียว</span></button>
+        <button class="pad blue" id="pad2" aria-label="สีน้ำเงิน"><span class="glow"></span><span class="label">น้ำเงิน</span></button>
+        <button class="pad yellow" id="pad3" aria-label="สีเหลือง"><span class="glow"></span><span class="label">เหลือง</span></button>
+      </div>
+
+      <div class="controls">
+        <button class="primary" id="btnStart">เริ่มเกม</button>
+        <button class="ghost" id="btnReplay" disabled>ดูลำดับอีกครั้ง</button>
+        <button class="danger" id="btnReset">รีเซ็ต</button>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="group">
+        <h3>การตั้งค่า</h3>
+        <div class="row"><label for="speed">ความเร็วแสดงลำดับ (มิลลิวินาที)</label><input id="speed" type="number" min="200" max="1500" step="50" value="650"></div>
+        <div class="row"><label for="gap">พักระหว่างสี (มิลลิวินาที)</label><input id="gap" type="number" min="80" max="800" step="20" value="180"></div>
+        <div class="row"><label for="roundTime">เวลาตอบต่อรอบ (วินาที, 0=ปิด)</label><input id="roundTime" type="number" min="0" max="60" step="1" value="10"></div>
+        <div class="row"><label for="strict">โหมดเข้มงวด (ผิด=จบเกม)</label><input id="strict" type="checkbox" checked></div>
+        <div class="row"><label for="sound">เปิดเสียง</label><input id="sound" type="checkbox" checked></div>
+      </div>
+      <div class="group">
+        <h3>วิธีเล่น</h3>
+        <p style="margin:0;color:#b7c4df;line-height:1.6">กด <b>เริ่มเกม</b> ระบบจะกระพริบสีทีละสีให้จำ จากนั้นกดตามลำดับ หากถูกต้องจะเพิ่มรอบและยาวขึ้นเรื่อยๆ</p>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Popup จบเกม -->
+  <div class="popup" id="gameOver">
+    <div class="popup-card">
+      <h2>เกมจบ!</h2>
+      <p>คะแนนของคุณ: <b id="finalScore">0</b></p>
+      <p>สถิติสูงสุด: <b id="finalBest">0</b></p>
+      <div class="controls" style="justify-content:center;margin-top:6px">
+        <button class="primary" id="btnRestart">เริ่มใหม่</button>
+        <button class="ghost" id="btnClose">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- WebAudio for tones ---
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    let masterGain = ctx.createGain();
+    masterGain.gain.value = 0.08; // base volume
+    masterGain.connect(ctx.destination);
+
+    const freqs = [329.63, 261.63, 220.00, 392.00]; // E4, C4, A3, G4
+
+    function playTone(i, dur=0.35){
+      if(!document.getElementById('sound').checked) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freqs[i];
+      osc.connect(gain);
+      gain.connect(masterGain);
+      const now = ctx.currentTime;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(1, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.start();
+      osc.stop(now + dur + 0.02);
+    }
+
+    function clickTone(){ // feedback for correct step lock
+      if(!document.getElementById('sound').checked) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type='triangle'; osc.frequency.value=520;
+      osc.connect(gain); gain.connect(masterGain);
+      const t=ctx.currentTime; gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(1,t+0.005);
+      gain.gain.exponentialRampToValueAtTime(0.001,t+0.08);
+      osc.start(); osc.stop(t+0.1);
+    }
+
+    function errorTone(){
+      if(!document.getElementById('sound').checked) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type='sawtooth'; osc.frequency.value=140;
+      osc.connect(gain); gain.connect(masterGain);
+      const t=ctx.currentTime; gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(1,t+0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001,t+0.4);
+      osc.start(); osc.stop(t+0.45);
+    }
+
+    // --- Elements ---
+    const pads = [0,1,2,3].map(i=>document.getElementById('pad'+i));
+    const roundEl = document.getElementById('round');
+    const scoreEl = document.getElementById('score');
+    const bestEl  = document.getElementById('best');
+    const timerArc= document.getElementById('timerArc');
+    const timerText=document.getElementById('timerText');
+    const popup = document.getElementById('gameOver');
+    const finalScore = document.getElementById('finalScore');
+    const finalBest = document.getElementById('finalBest');
+
+    const btnStart = document.getElementById('btnStart');
+    const btnReplay= document.getElementById('btnReplay');
+    const btnReset = document.getElementById('btnReset');
+    const btnRestart = document.getElementById('btnRestart');
+    const btnClose = document.getElementById('btnClose');
+
+    // --- Settings ---
+    const speedIn   = document.getElementById('speed');      // on time per pad
+    const gapIn     = document.getElementById('gap');        // gap between pads
+    const roundTimeIn = document.getElementById('roundTime');// seconds for input
+    const strictIn  = document.getElementById('strict');
+
+    // --- Game State ---
+    let seq = [];           // sequence of pad indices
+    let stepIndex = 0;      // current index for user input
+    let round = 0;
+    let score = 0;
+    let best = Number(localStorage.getItem('ms_best')||0);
+    bestEl.textContent = best;
+    let acceptingInput = false;
+    let timerId = null;
+    let timerStart = 0, timerDur = 0; // for ring
+
+    function randInt(n){return Math.floor(Math.random()*n)}
+
+    function setPadActive(i, active){
+      const el = pads[i];
+      el.classList.toggle('active', active);
+      el.querySelector('.glow').style.opacity = active?1:0;
+    }
+
+    function flashPad(i, dur){
+      setPadActive(i,true); playTone(i, Math.max(dur/1000 - 0.05, 0.08));
+      setTimeout(()=>setPadActive(i,false), dur);
+    }
+
+    function updateHud(){
+      roundEl.textContent = round;
+      scoreEl.textContent = score;
+      bestEl.textContent = best;
+    }
+
+    function resetTimerRing(){
+      timerArc.style.strokeDasharray = 326;
+      timerArc.style.strokeDashoffset = 326;
+      timerText.textContent = '—';
+    }
+
+    function startInputTimer(seconds){
+      clearInterval(timerId);
+      if(!seconds || seconds<=0){resetTimerRing(); return;}
+      const CIRC = 326; // 2*pi*r (approx r=52)
+      timerDur = seconds;
+      timerStart = performance.now();
+      function tick(){
+        const now = performance.now();
+        const elapsed = (now - timerStart)/1000;
+        const left = Math.max(0, timerDur - elapsed);
+        const ratio = Math.min(1, elapsed / timerDur);
+        timerArc.style.strokeDashoffset = CIRC * (1 - (1 - ratio));
+        timerText.textContent = Math.ceil(left).toString();
+        if(left <= 0){ clearInterval(timerId); handleTimeUp(); }
+      }
+      tick();
+      timerId = setInterval(tick, 100);
+    }
+
+    function stopInputTimer(){ clearInterval(timerId); resetTimerRing(); }
+
+    async function playSequence(){
+      acceptingInput = false;
+      stopInputTimer();
+      btnReplay.disabled = true;
+      const dur = parseInt(speedIn.value)||650;
+      const gap = parseInt(gapIn.value)||180;
+      for(let i=0;i<seq.length;i++){
+        flashPad(seq[i], dur);
+        await new Promise(r=>setTimeout(r, dur + gap));
+      }
+      // ready for input
+      stepIndex = 0; acceptingInput = true; btnReplay.disabled = false;
+      startInputTimer(parseInt(roundTimeIn.value)||0);
+    }
+
+    function nextRound(){
+      round++; score += 10; updateHud();
+      seq.push(randInt(4));
+      playSequence();
+    }
+
+    function startGame(){
+      // resume audio context if needed (for mobile restrictions)
+      if(ctx.state === 'suspended'){ ctx.resume(); }
+      seq = []; round = 0; score = 0; updateHud();
+      nextRound();
+      btnStart.disabled = true; btnReset.disabled = false; btnReplay.disabled = true;
+    }
+
+    function endGame(reason='ผิดลำดับ / หมดเวลา'){
+      acceptingInput = false; stopInputTimer(); errorTone();
+      btnStart.disabled = false; btnReplay.disabled = true;
+      best = Math.max(best, score); localStorage.setItem('ms_best', best);
+      updateHud();
+      finalScore.textContent = score; finalBest.textContent = best;
+      document.getElementById('gameOver').classList.add('show');
+    }
+
+    function handleTimeUp(){ endGame('หมดเวลา'); }
+
+    // User interaction
+    pads.forEach((el, i)=>{
+      el.addEventListener('click', ()=>{
+        if(!acceptingInput) return;
+        flashPad(i, 180);
+        // check
+        if(i === seq[stepIndex]){
+          stepIndex++; clickTone();
+          if(stepIndex === seq.length){
+            acceptingInput = false; stopInputTimer();
+            setTimeout(nextRound, 450);
+          }
+        } else {
+          if(strictIn.checked){ endGame('ตอบผิด'); }
+          else {
+            errorTone(); acceptingInput=false; // repeat same round
+            setTimeout(playSequence, 700);
+          }
+        }
+      });
+    });
+
+    // Buttons
+    btnStart.addEventListener('click', startGame);
+    btnReset.addEventListener('click', ()=>{ seq=[]; round=0; score=0; updateHud(); stopInputTimer(); btnStart.disabled=false; btnReplay.disabled=true;});
+    btnReplay.addEventListener('click', ()=>{ if(!acceptingInput) return; acceptingInput=false; playSequence(); });
+
+    // Popup buttons
+    btnRestart.addEventListener('click', ()=>{ document.getElementById('gameOver').classList.remove('show'); startGame(); });
+    btnClose.addEventListener('click', ()=>{ document.getElementById('gameOver').classList.remove('show'); });
+
+    // Accessibility: keyboard 1-4 to press pads
+    window.addEventListener('keydown', (e)=>{
+      const map={'1':0,'2':1,'3':2,'4':3};
+      const i = map[e.key]; if(i!==undefined){ pads[i].click(); }
+    });
+  </script>
+</body>
+</html>
